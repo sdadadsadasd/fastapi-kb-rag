@@ -221,3 +221,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---- project ----
+data/raw/
+data/*.db
+data/*.sqlite3
+*.aux
+*.toc
+*.out
+*.bbl
+*.blg
+*.synctex.gz
+
