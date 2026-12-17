@@ -57,13 +57,13 @@
 %\def\DLUT@label@reviewer{评~阅~教~师~~:~}
 %\def\DLUT@label@date{完~成~日~期~~:~}
 
-\def\DLUT@label@institute{Department:}
-\def\DLUT@label@dutmajor{Major:}
-\def\DLUT@label@author{Name:}
-\def\DLUT@label@studentNumber{Student Number:}
-\def\DLUT@label@advisor{Supervisor:}
-\def\DLUT@label@reviewer{Review Teacher:}
-\def\DLUT@label@date{Completion Date:}
+\def\DLUT@label@institute{学~~~~~~院:~}
+\def\DLUT@label@dutmajor{专~~~~~~业:~}
+\def\DLUT@label@author{姓~~~~~~名:~}
+\def\DLUT@label@studentNumber{学~~~~~~号:~}
+\def\DLUT@label@advisor{指导教师:~}
+\def\DLUT@label@reviewer{评阅教师:~}
+\def\DLUT@label@date{完成日期:~}
 
 %定义上述标签的默认值
 \def\DLUT@value@schoolNumber{10004}
@@ -112,7 +112,7 @@
 \newcommand\dutmajor[1]{\def\DLUT@value@dutmajor{#1}}
 \newcommand\reviewer[1]{\def\DLUT@value@reviewer{#1}}
 
-%DLUT本科毕业设计论文封面
+%课程设计（论文）封面
 %制作内封
 \newcommand{\makeDUTCover}{
 	\newpage
@@ -124,7 +124,7 @@
 		~\par
 		%~\par
 		%{\bfseries \songti\zihao{-1}\ziju{0}{大连理工大学本科毕业设计（论文）}\\}
-		{\bfseries \songti\zihao{-1}\ziju{0}{Dalian University of Technology Undergraduate Diploma Thesis (Design)}\\}
+		{\bfseries \songti\zihao{-1}\ziju{0}{大连理工大学课程设计（论文）}\\}
 		%这里控制上下间距
 		\vspace{50pt}
 		%{ \heiti\zihao{2}\ziju{0} \DLUT@value@title\\}
@@ -144,7 +144,6 @@
 			\DLUT@label@author &\underline {~\DLUT@value@author ~}\\
 			\DLUT@label@studentNumber &\underline {~\DLUT@value@studentNumber ~}\\
 			\DLUT@label@advisor &\underline {~\DLUT@value@advisor ~}\\
-			\DLUT@label@reviewer &\underline {~\DLUT@value@reviewer ~}\\
 			\DLUT@label@date &\underline {~\DLUT@label@datetime ~}\\
 		\end{tabular}
 	}
@@ -162,7 +161,7 @@
 
 %\pagestyle{fancy}
 
-%版权授权书
+%原创性声明
 \newcommand{\makeAuthorization}{
 	\fancyhead{}
 	\vspace{44pt}
@@ -170,7 +169,7 @@
 	\thispagestyle{DLUT@headingNoNum}
           \vspace{20pt}
 	\songti\zihao{-3}
-	本人郑重声明：本人所呈交的毕业设计（论文），是在指导老师的指导下独立进行研究所取得的成果。毕业设计（论文）中凡引用他人已经发表或未发表的成果、数据、观点等，均已明确注明出处。除文中已经注明引用的内容外，不包含任何其他个人或集体已经发表或撰写过的科研成果。对本文的研究成果做出重要贡献的个人和集体，均已在文中以明确方式标明。\par
+	本人郑重声明：本人所呈交的课程设计（论文），是在指导教师的指导下独立进行研究所取得的成果。课程设计（论文）中凡引用他人已经发表或未发表的成果、数据、观点等，均已明确注明出处。除文中已经注明引用的内容外，不包含任何其他个人或集体已经发表或撰写过的科研成果。对本文的研究成果做出重要贡献的个人和集体，均已在文中以明确方式标明。\par
 	~\par
 
 	\noindent 本声明的法律责任由本人承担。
@@ -178,19 +177,6 @@
 	\vspace{44pt}
 	\noindent 作者签名：~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~日~~~~期：
 
-	\newpage
-
-	\vspace{44pt}
-	\chapter*{\centerline{\heiti\zihao{2} 关于使用授权的声明}}
-	\thispagestyle{DLUT@headingNoNum}
-          \vspace{20pt}
-	\songti\zihao{-3}
-	本人在指导老师指导下所完成的毕业设计（论文）及相关的资料（包括图纸、试验记录、原始数据、实物照片、图片、录音带、设计手稿等），知识产权归属大连理工大学。本人完全了解大连理工大学有关保存、使用毕业设计（论文）的规定，本人授权大连理工大学可以将本毕业设计（论文）的全部或部分内容编入有关数据库进行检索，可以采用任何复制手段保存和汇编本毕业设计（论文）。如果发表相关成果，一定征得指导教师同意，且第一署名单位为大连理工大学。本人离校后使用毕业毕业设计（论文）或与该论文直接相关的学术论文或成果时，第一署名单位仍然为大连理工大学。\par
-	~\par
-	
-	\vspace{44pt}
-	\noindent 论文作者签名：~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~日~~~~期：\\
-	\noindent 指导老师签名：~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~日~~~~期：
 }
 
 %重新定义致谢环境
