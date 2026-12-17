@@ -21,7 +21,7 @@ def check_chat():
         json={
             "model": os.environ["CHAT_MODEL"],
             "messages": [{"role": "user", "content": "用一句话回答：FastAPI 是什么？"}],
-            "max_tokens": 60,
+            "max_tokens": 20,
         },
         timeout=60,
     )
