@@ -1,0 +1,130 @@
+\setlength{\baselineskip}{20pt}
+\chapter{系统设计}
+\label{cha:04}
+
+\section{总体架构}
+
+系统分为采集、索引、存储、检索、生成五层，另设评测与测试贯穿其中，如图 \ref{fig:04:01} 所示。采集层负责获取原始文档；索引层把文档切分为片段并向量化；存储层以 SQLite 表保存文档与片段；检索层把问题变为向量并取回最相似的片段；生成层把片段与问题组织为提示词，交由大模型产出带引用的回答。
+
+\begin{figure}[!htb]
+\setlength{\belowcaptionskip}{-0.2cm}
+  \centering
+  \includegraphics[width=0.9\textwidth]{figures/fig4-1_系统架构图.png}
+  \caption{系统总体架构}
+  \label{fig:04:01}
+\end{figure}
+
+上述五层中，前三层为离线构建阶段，只在语料更新时重新运行；后两层为在线问答阶段，每次提问实时执行。离线与在线分离的设计带来两个好处：一是建索引的耗时（实测 3 分 32 秒）不会计入用户等待；二是向量可复用，同一知识库可支撑任意多次提问。
+
+\section{模块划分}
+
+系统共 7 个源文件、约 570 行代码，模块划分与职责如表 \ref{tab:04:01} 所示。模块之间只通过文件与数据库交互：上游脚本把结果写入 \texttt{data/} 目录或 \texttt{data/kb.db}，下游脚本读取，没有隐式的全局状态，任一模块都可单独运行与验证。
+
+\begin{table}[!htb]\small
+\setlength{\abovecaptionskip}{-0.05cm}
+\setlength{\belowcaptionskip}{-0.2cm}
+  \centering
+  \renewcommand\arraystretch{1.2}
+  \caption{模块划分与职责}
+  \label{tab:04:01}
+  \begin{tabular}{p{3.05cm} p{1.0cm} p{10.3cm}}
+  \hline
+  文件 & 行数 & 职责 \\
+  \hline
+  src/verify\_api.py & 55 & 读取配置，各调用一次生成与向量接口，确认环境、密钥与网络可用。\\
+  src/collect.py & 74 & 下载仓库压缩包，提取 157 篇英文文档到 data/raw/docs/。\\
+  src/build\_index.py & 221 & 定义数据表，切分文档、批量向量化并写入数据库；支持中断后继续。\\
+  src/retrieve.py & 73 & 将问题向量化，与全部片段计算余弦相似度，返回 Top-5。\\
+  src/answer.py & 71 & 组装提示词、调用生成模型，输出带编号引用的回答与来源列表。\\
+  src/eval.py & 29 & 读取评测集，计算 Recall@5。\\
+  tests/test\_pipeline.py & 46 & 用 unittest 检查切分与相似度计算。\\
+  \hline
+  \end{tabular}
+\end{table}
+
+\section{数据库设计}
+
+数据库文件为 \texttt{data/kb.db}，包含 \texttt{documents} 与 \texttt{qwerty} 两张表，实体关系如图 \ref{fig:04:02} 所示：一篇文档切分为多个片段，文档与片段是一对多关系，片段通过外键 \texttt{doc\_id} 引用文档主键。
+
+需要说明表名 \texttt{qwerty} 的来历：课程作业要求“将项目中的某个实体/类/数据库名称设置为 qwerty”，本文把这个名字同时用于 SQLite 表名和对应的 SQLAlchemy 类名（\texttt{class qwerty(Base)}），既有实际用途，也便于检索核对。
+
+\begin{figure}[!htb]
+\setlength{\belowcaptionskip}{-0.2cm}
+  \centering
+  \includegraphics[width=0.88\textwidth]{figures/fig4-2_ER图.png}
+  \caption{数据库 E-R 图}
+  \label{fig:04:02}
+\end{figure}
+
+两张表的字段设计分别见表 \ref{tab:04:02} 与表 \ref{tab:04:03}。\texttt{documents.path} 设置唯一约束，\texttt{qwerty.doc\_id} 建立索引以加速连接查询。
+
+\begin{table}[!htb]\small
+\setlength{\abovecaptionskip}{-0.05cm}
+\setlength{\belowcaptionskip}{-0.2cm}
+  \centering
+  \renewcommand\arraystretch{1.2}
+  \caption{documents 表字段}
+  \label{tab:04:02}
+  \begin{tabular}{p{2.3cm} p{2.6cm} p{11.0cm}}
+  \hline
+  字段 & 类型 & 说明 \\
+  \hline
+  id & INTEGER & 主键，自增。\\
+  path & TEXT & 相对 docs 目录的路径，如 tutorial/path-params.md，唯一。\\
+  title & TEXT & 文档标题，取一级标题，缺省为文件名。\\
+  \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[!htb]\small
+\setlength{\abovecaptionskip}{-0.05cm}
+\setlength{\belowcaptionskip}{-0.2cm}
+  \centering
+  \renewcommand\arraystretch{1.2}
+  \caption{qwerty 表字段}
+  \label{tab:04:03}
+  \begin{tabular}{p{2.3cm} p{2.6cm} p{11.0cm}}
+  \hline
+  字段 & 类型 & 说明 \\
+  \hline
+  id & INTEGER & 主键，自增。\\
+  doc\_id & INTEGER & 外键，指向 documents.id，并建索引。\\
+  heading\_path & TEXT & 片段所属的标题路径，如“Path Parameters $>$ Path parameters with types”。\\
+  text & TEXT & 片段正文（不含标题行）。\\
+  char\_len & INTEGER & 片段字符数，用于统计与排查。\\
+  vec & BLOB & 1024 个 float32 共 4096 字节，numpy 数组的字节形式。\\
+  \hline
+  \end{tabular}
+\end{table}
+
+\section{切分与检索策略设计}
+
+切分质量直接决定检索质量。设计的切分规则如下：
+
+（1）以 Markdown 标题行为界，维护一个“标题栈”，遇到新的标题时更新栈并把当前累计正文收尾，从而保证每个片段只属于一个确定的小节；
+
+（2）正文累计长度达到 900 字符即切分为一个新片段，片段末尾不重叠，避免重复片段挤占 Top-5 名额；
+
+（3）以三个反引号开始的代码块整体作为一个不可分单元，即使超过 900 字符也不中断；
+
+（4）对于超长的普通段落（如长列表），再按行拆分为不超过 900 字符的小段。
+
+这套规则的结果是：157 篇文档切出 1483 个片段，平均 482 字符，最长 3600 字符；超过 900 字符的片段只有 11 个，全部由长代码块造成，属于有意保留。
+
+检索流程为：先调用向量接口把问题编码为 1024 维向量；再从数据库中读出全部片段的向量，逐一按式 \ref{eq:02:01} 计算余弦相似度；最后按相似度降序排序并取前 5 条，返回相似度、文件路径、标题路径与正文。由于总向量数只有 1483 个，全量比较的代价可以接受，故不设额外的索引结构。
+
+\section{生成与引用设计}
+
+生成阶段把检索到的 5 个片段按编号拼接为“资料”部分，与问题一起填入提示词模板。提示词向模型提出三项要求：只依据资料回答，资料中没有则直接回答“资料中没有找到相关内容”；每句结论后用 [编号] 标注依据；用中文回答。生成时温度参数设为 0.2，以降低措辞波动。
+
+为便于核对，程序在回答之后打印“引用来源”列表，每一行包含编号、文件路径、标题路径与相似度，与回答中的 [编号] 一一对应。编号由程序在拼接资料时按检索顺序赋予，模型只被要求引用已有编号，从而把“引用哪一条”与“如何表述”分离，减少引用错位的可能。
+
+\section{关键设计取舍}
+
+（1）切分粒度取 900 字符。文档中一个二级小节通常有三四百到八九百字符，900 字符恰好容纳一个小节；过短会丢失上下文，过长会稀释语义。
+
+（2）不引入向量数据库。1483 条向量的暴力检索实测约 5 毫秒，向量库带来的索引构建与部署成本在此规模下不划算。
+
+（3）不使用编排框架。链路只有五步，手写代码便于阅读、调试与在论文中逐段说明；框架版本变化带来的不稳定性也可避免。
+
+（4）按篇提交事务。每篇文档的全部片段一次性写入并提交，既避免“文档写了一半”的脏数据，也支持失败后从已完成文档继续。

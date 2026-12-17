@@ -1,0 +1,89 @@
+%!TEX TS-program = xelatex
+%!TEX encoding = UTF-8 Unicode
+
+%%%%%%%%%%%% 学位类型：本科（Bachelor）%%%%%%%%%%%
+\documentclass[Bachelor]{DLUT-thesis}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{caption}
+\renewcommand\bibname{参考文献}
+\renewcommand\contentsname{目录}
+
+
+%%%%%%%%%%%%%%%%填写封面信息%%%%%%%%%%%%%%%%%%%%%%%%
+% 说明：以下 6 处括号内为占位内容，提交前替换为真实信息即可。
+% 论文题目
+\title{基于检索增强生成的 FastAPI 文档问答系统设计与实现}
+% 论文题目英文（封面上显示的是这一行）
+\englishtitle{Design and Implementation of a Retrieval-Augmented Generation Question Answering System for FastAPI Documentation}
+% 论文题目日文（不启用日文摘要，保留占位不影响）
+\japanesetitle{大連理工大学卒業論文タイトル}
+
+\institute{（学院）}                         %学院
+\dutmajor{（专业）}                         %专业
+
+\author{（姓名）}                           %作者姓名
+\studentNumber{（学号）}                    %作者学号
+\advisor{（导师姓名）}                      %导师姓名
+\reviewer{（评阅教师）}                     %评阅教师姓名
+\datetime{2026-12}                          %编辑日期
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{document}
+
+\captionsetup[figure]{labelformat=simple, labelsep=space, name={图}}
+\captionsetup[table]{labelformat=simple, labelsep=space, name={表}}
+
+	\makeDUTCover
+	\makeAuthorization
+
+	\include{chapters/abstract}   								 %中文摘要
+	\include{chapters/englishabstract}  						 %英文摘要
+	%\include{chapters/japaneseabstract}  						 %日文摘要（不启用）
+
+	% ---- 小组成员与分工（作业要求：文档中注明组员信息）----
+	\newpage
+	\section*{小组成员与分工}
+	\addcontentsline{toc}{section}{小组成员与分工}
+
+	本小组成员共 1 人，分工如下表所示。
+
+	\begin{table}[!htb]
+	\centering
+	\renewcommand\arraystretch{1.4}
+	\begin{tabular}{p{2.4cm} p{3.2cm} p{1.6cm} p{7.4cm}}
+	\hline
+	姓名 & 学号 & 角色 & 分工 \\
+	\hline
+	（姓名） & （学号） & 组长 & 选题、文档采集、索引构建、检索与生成、评测与论文撰写 \\
+	\hline
+	\end{tabular}
+	\end{table}
+
+	\tableofcontents
+    \thispagestyle{DLUT@heading}
+    \newpage\pagenumbering{arabic}
+
+	\pagestyle{DLUT@heading}
+    %正文部分
+    \include{chapters/chapter01} 								%第一章
+    \include{chapters/chapter02} 								%第二章
+	\include{chapters/chapter03} 								%第三章
+	\include{chapters/chapter04} 								%第四章
+	\include{chapters/chapter05} 								%第五章
+	\include{chapters/chapter06} 								%第六章
+	\include{chapters/conclusion} 								%结论
+
+	\bibliography{reference/ref}
+
+    \backmatter
+
+	%\begin{appendix}
+	\input{chapters/appendix01}
+	%\end{appendix}
+
+	\include{chapters/thanks} 									%致谢
+
+
+\end{document}

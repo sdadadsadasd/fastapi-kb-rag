@@ -1,0 +1,111 @@
+\setlength{\baselineskip}{20pt}
+\chapter{系统测试与评估}
+\label{cha:06}
+
+本章从三个层面验证系统：单元测试检查切分与相似度计算的正确性；功能测试逐项验证需求列表中的 6 项功能；效果评估用 10 条人工问题衡量检索质量，并对未命中的案例作分析。
+
+\section{测试环境与方法}
+
+测试在开发机上完成：Windows 操作系统、Python 3.13 虚拟环境，语料为 157 篇 FastAPI 英文文档，向量库为 1483 条 1024 维向量，生成模型 qwen-plus，评测脚本直接读取本地数据库与评测集文件。单元测试使用标准库 unittest 运行；功能测试采用手工执行命令、核对实际输出与预期输出的方式；检索效果采用 Recall@5 指标。
+
+\section{单元测试}
+
+单元测试文件为 \texttt{tests/test\_pipeline.py}，共 5 个用例：3 个针对切分器 \texttt{split\_markdown}，2 个针对余弦相似度 \texttt{cosine}。运行命令为 \texttt{python -m unittest discover tests}，结果为 \texttt{Ran 5 tests in 0.000s，OK}。各用例的输入、预期与结果如表 \ref{tab:06:01} 所示。
+
+\begin{table}[!htb]\small
+\setlength{\abovecaptionskip}{-0.05cm}
+\setlength{\belowcaptionskip}{-0.2cm}
+  \centering
+  \renewcommand\arraystretch{1.2}
+  \caption{单元测试用例}
+  \label{tab:06:01}
+  \begin{tabular}{p{2.6cm} p{5.2cm} p{5.2cm} p{1.1cm}}
+  \hline
+  用例 & 输入 & 预期结果 & 结果 \\
+  \hline
+  test\_short\_doc & 单级标题与一段短正文 & 切出 1 个片段，标题路径为“标题”，正文含原句 & 通过 \\
+  test\_code\_block\_kept\_whole & 含空行的多行代码块 & 两个 print 语句都出现在片段中，代码块未被空行拆开 & 通过 \\
+  test\_heading\_path & “\# 顶层”下含“\#\# 二级” & 片段标题路径以“二级”结尾 & 通过 \\
+  test\_same\_vector & 向量 $(1,0)$ 与自身 & 相似度为 1.0 & 通过 \\
+  test\_orthogonal & 向量 $(1,0)$ 与 $(0,1)$ & 相似度为 0.0 & 通过 \\
+  \hline
+  \end{tabular}
+\end{table}
+
+\section{功能测试}
+
+按第 3 章表 \ref{tab:03:01} 的 6 项功能逐项验证，结果如表 \ref{tab:06:02} 所示。测试覆盖了从采集到评测的完整链路，每一项均与需求一致。
+
+\begin{table}[!htb]\small
+\setlength{\abovecaptionskip}{-0.05cm}
+\setlength{\belowcaptionskip}{-0.2cm}
+  \centering
+  \renewcommand\arraystretch{1.2}
+  \caption{功能测试用例}
+  \label{tab:06:02}
+  \begin{tabular}{p{1.0cm} p{2.2cm} p{4.6cm} p{4.2cm} p{1.9cm}}
+  \hline
+  编号 & 功能 & 输入 / 操作 & 预期结果 & 实际结果 \\
+  \hline
+  F1 & 文档采集 & 运行 collect.py & 提取 157 篇 Markdown & 157 篇 \\
+  F2 & 切分与建库 & 运行 build\_index.py & documents 157 行、qwerty 1483 行 & 157 / 1483 行 \\
+  F3 & 向量检索 & 问“如何声明路径参数类型” & 返回 5 条，首条为 path-params & 首条 path-params，相似度 0.794 \\
+  F4 & 带引用生成 & 问“如何读取带默认值的查询参数” & 中文回答含 [编号] 且可对上来源 & 4 处引用均能对应 \\
+  F5 & 效果评测 & 运行 eval.py & 输出 Recall@5 & 9/10 = 90.0\% \\
+  F6 & 单元测试 & 运行 unittest & 全部通过 & 5 项通过 \\
+  \hline
+  \end{tabular}
+\end{table}
+
+\section{检索效果评估}
+
+评测集由 10 条英文问题组成，每条给出一个“正确答案片段中必然出现的关键词”（gold），覆盖路径参数、查询参数、依赖注入、CORS、文件上传、后台任务、请求头、路由、响应模型、静态文件十类主题。对每个问题取检索结果的前 5 条，若任意一条的文件路径、标题路径或正文中出现该关键词，则记为命中。各题的首条相似度与来源如表 \ref{tab:06:03} 与图 \ref{fig:06:01} 所示。
+
+\begin{table}[!htb]\small
+\setlength{\abovecaptionskip}{-0.05cm}
+\setlength{\belowcaptionskip}{-0.2cm}
+  \centering
+  \renewcommand\arraystretch{1.15}
+  \caption{评测集各题的检索结果}
+  \label{tab:06:03}
+  \begin{tabular}{p{0.9cm} p{4.0cm} p{2.4cm} p{5.8cm} p{1.2cm}}
+  \hline
+  编号 & 问题（缩写） & Top-1 相似度 & Top-1 来源 & 命中 \\
+  \hline
+  Q1 & 路径参数的类型声明 & 0.794 & tutorial/path-params.md & 是 \\
+  Q2 & 查询参数默认值 & 0.746 & tutorial/query-params.md & 是 \\
+  Q3 & 创建依赖 & 0.688 & tutorial/sql-databases.md & 是 \\
+  Q4 & 添加 CORS 中间件 & 0.742 & tutorial/cors.md & 是 \\
+  Q5 & 上传文件 & 0.699 & tutorial/request-files.md & 是 \\
+  Q6 & 使用后台任务 & 0.780 & reference/background.md & 是 \\
+  Q7 & 读取请求头 & 0.713 & tutorial/first-steps.md & 否 \\
+  Q8 & 创建 APIRouter & 0.719 & advanced/openapi-callbacks.md & 是 \\
+  Q9 & 返回响应模型 & 0.758 & tutorial/response-model.md & 是 \\
+  Q10 & 提供静态文件 & 0.800 & tutorial/static-files.md & 是 \\
+  \hline
+  \end{tabular}
+\end{table}
+
+\begin{figure}[!htb]
+\setlength{\belowcaptionskip}{-0.2cm}
+  \centering
+  \includegraphics[width=0.86\textwidth]{figures/fig6-1_评测柱状图.png}
+  \caption{各评测问题的 Top-1 相似度与命中情况}
+  \label{fig:06:01}
+\end{figure}
+
+10 条问题中命中 9 条，Recall@5 为 $9/10 = 90\%$。未命中的是 Q7。需要指出，这一指标按“关键词是否出现”计算，属于命中率（Hit@5）；当每条问题只标注一个相关片段时，它与 Recall@5 数值相同。
+
+\section{失败案例与讨论}
+
+\textbf{（1）Q7 未命中的原因。} 问题为“How do I read HTTP headers in a path operation?”，Top-5 结果全部来自 \texttt{tutorial/first-steps.md}、\texttt{alternatives.md} 等讲解“路径操作”概念的文档，正确文档 \texttt{tutorial/header-params.md} 未进入前 5。分析认为，问句中的“path operation”是 FastAPI 文档里极高频的短语，其语义权重盖过了“headers”，导致检索方向偏离。将问法改为“How do I declare header parameters?”后，首条结果即命中 \texttt{tutorial/header-params.md}，相似度 0.769。这说明向量检索对提问措辞敏感，同一意图的不同表述可能得到不同结果；在真实产品中可通过查询改写或增加 rerank 环节缓解。
+
+\textbf{（2）关键词口径偏松。} 评测所标关键词有的过于常见：例如 Q1 的 gold 为“path”，而该词出现在全部 1483 个片段中的 25.7\%，即便随机取 5 个片段，命中的概率也接近 77\%。因此 90\% 这一数字只能说明“正确片段大体能被召回”，不足以严格刻画排序质量。与之相关的是 Q3：其首条结果是 \texttt{sql-databases.md}（相似度 0.688），并非依赖注入的主文档，但因后续某条结果中出现“Depends”而仍记为命中。更严格的做法是改用稀有词作 gold、只在标题路径中匹配，或改为标注整条相关片段并计算 MRR。
+
+\textbf{（3）其他观察。} Top-1 相似度整体集中在 0.69--0.80 之间，区分度不算高；Q2、Q7 的相似度并不低于多数命中题，说明相似度高低并不能单独判定是否相关，参考价值应结合结果文件与小节判断。
+
+\section{局限与改进方向}
+
+本文工作仍有三方面局限。其一是评测集规模小（10 条），且由作者本人构造，问题措辞接近文档用语，可能高估实际使用时的效果。其二是流程为单路检索加直接生成，未做查询改写、多路召回与重排，Q7 一类的偏差无法自我纠正。其三是系统对文档版本不敏感：FastAPI 文档随版本更新，重建索引后旧版本内容即被替换，无法回答“某参数在旧版本中如何书写”一类问题。
+
+针对上述局限，后续可从四个方向改进：扩大评测集并引入人工相关性标注，计算 Recall@k 与 MRR；在检索后加入基于交叉编码器的重排步骤；对用户问题先做改写或扩展同义词；在片段元数据中记录版本信息，从而支持按版本过滤检索。

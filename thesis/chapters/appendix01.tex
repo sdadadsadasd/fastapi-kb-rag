@@ -1,0 +1,54 @@
+\setlength{\baselineskip}{20pt}
+\setcounter{lstlisting}{0}
+\renewcommand{\thelstlisting}{B-\arabic{lstlisting}}
+\chapter*{\centerline{\textbf{附录 A~~评测集全文}}}
+\markboth{附录 A}{附录 A}
+\addcontentsline{toc}{chapter}{附录 A~~评测集全文}
+\zihao{-4}
+
+评测集文件 \texttt{data/eval\_set.csv} 共 10 行，列为 \texttt{question}（英文问题）与 \texttt{gold}（正确片段中应出现的关键词）。全文如表 A-1 所示。
+
+\begin{table}[!htb]\small
+\setlength{\abovecaptionskip}{-0.05cm}
+\setlength{\belowcaptionskip}{-0.2cm}
+  \centering
+  \renewcommand\arraystretch{1.15}
+  \caption*{表 A-1\quad 评测集（question, gold）}
+  \begin{tabular}{p{12.4cm} p{3.0cm}}
+  \hline
+  question & gold \\
+  \hline
+  How do I declare a path parameter with a type? & path \\
+  How do I read query parameters with default values? & Query \\
+  How do I create a dependency? & Depends \\
+  How do I add CORS middleware to the app? & CORS \\
+  How do I upload a file? & UploadFile \\
+  How do I use background tasks? & BackgroundTasks \\
+  How do I read HTTP headers in a path operation? & Header \\
+  How do I create an API router? & APIRouter \\
+  How do I return a response model? & response\_model \\
+  How do I serve static files? & StaticFiles \\
+  \hline
+  \end{tabular}
+\end{table}
+
+\chapter*{\centerline{\textbf{附录 B~~复现步骤}}}
+\markboth{附录 B}{附录 B}
+\addcontentsline{toc}{chapter}{附录 B~~复现步骤}
+\zihao{-4}
+
+复现全部结果需要在项目根目录执行以下命令（Windows 下建议使用 Git Bash）。其中 \texttt{.env} 需填写 DashScope 的 API Key。
+
+\begin{lstlisting}[language=bash,caption={复现步骤},label={lst:apx:01}]
+py -m venv .venv
+source .venv/Scripts/activate
+pip install -r requirements.txt -i https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple
+cp .env.example .env          # fill in DASHSCOPE key
+python src/verify_api.py      # expect 200 and 1024 dims
+python src/collect.py         # 157 markdown files
+python src/build_index.py     # 157 documents, 1483 chunks
+python src/retrieve.py "How do I declare a path parameter with a type?"
+python src/answer.py "How do I read query parameters with default values?"
+python src/eval.py            # Recall@5 = 9/10 = 90.0%
+python -m unittest discover tests -v
+\end{lstlisting}

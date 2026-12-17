@@ -1,0 +1,13 @@
+\setlength{\baselineskip}{20pt}
+\begin{englishabstract}
+
+	\centerline{\zihao{-3}{Abstract}}\par
+	~\par
+	\zihao{-4}
+
+	Large language models tend to give outdated or fabricated answers when asked about the implementation details of a specific open-source project. Taking the official FastAPI documentation as the corpus, this thesis designs and implements a retrieval-augmented generation (RAG) question answering system. The system downloads and cleans the documentation, splits 157 Markdown files into 1483 chunks along the heading tree while keeping code blocks intact, and encodes each chunk into a 1024-dimensional vector with text-embedding-v3, storing the vectors in SQLite. Given a question, cosine similarity is computed between the question vector and all chunk vectors, and the five most similar chunks are concatenated with the question into a prompt for qwen-plus, which returns a Chinese answer with [n] citations. On a manually constructed evaluation set of 10 questions, Recall@5 reaches 90\%, and all five unit tests pass. Implemented in about 570 lines of Python, the system covers the complete pipeline from collection to evaluation; every answer can be traced back to source chunks, and the single missed case is analysed.
+
+	~\par
+	\noindent\englishkeywords{\bfseries Retrieval-Augmented Generation; Document Question Answering; Text Embedding; Cosine Similarity; FastAPI}
+
+\end{englishabstract}

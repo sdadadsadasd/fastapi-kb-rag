@@ -1,0 +1,135 @@
+\setlength{\baselineskip}{20pt}
+\chapter{系统实现}
+\label{cha:05}
+\setcounter{lstlisting}{0}
+\renewcommand{\thelstlisting}{5-\arabic{lstlisting}}
+
+本章按数据流顺序说明各模块的实现细节与运行结果。全部代码共 7 个文件、569 行，提交记录见 5.7 节。
+
+\section{开发与运行环境}
+
+开发与运行环境如表 \ref{tab:05:01} 所示。项目以 Python 虚拟环境隔离依赖，用 \texttt{.env} 文件集中保存接口地址、密钥、模型名称与向量维度，密钥不进入版本库。
+
+\begin{table}[!htb]\small
+\setlength{\abovecaptionskip}{-0.05cm}
+\setlength{\belowcaptionskip}{-0.2cm}
+  \centering
+  \renewcommand\arraystretch{1.2}
+  \caption{开发与运行环境}
+  \label{tab:05:01}
+  \begin{tabular}{p{3.0cm} p{12.4cm}}
+  \hline
+  项目 & 说明 \\
+  \hline
+  操作系统 & Windows \\
+  语言与版本 & Python 3.13（虚拟环境） \\
+  第三方库 & requests、numpy、SQLAlchemy 2.x、python-dotenv \\
+  生成模型 & qwen-plus（阿里云百炼，温度 0.2） \\
+  向量模型 & text-embedding-v3，输出 1024 维 \\
+  数据库 & SQLite 3（单文件 data/kb.db） \\
+  论文排版 & XeLaTeX + DLUT-thesis 模板 \\
+  \hline
+  \end{tabular}
+\end{table}
+
+\section{文档采集}
+
+采集脚本先以一次 HTTP 请求下载整个仓库压缩包，再用 \texttt{zipfile} 遍历其成员，凡路径以 \texttt{docs/en/docs/} 开头、以 \texttt{.md} 结尾的文件全部解出。脚本排除了两个文件：\texttt{release-notes.md}（748 KB 的变更日志，占切分后片段总数的 47.4\%，几乎全是链接列表，纳入后会使索引失衡）与 \texttt{\_llm-test.md}（翻译用测试样例，并非用户文档）。
+
+下载函数被一个自定义的 \texttt{retry} 装饰器包裹，出现网络异常时共尝试 3 次、每次间隔 5 秒：
+
+\begin{lstlisting}[language=Python,caption={重试装饰器（节选）},label={lst:05:01}]
+def retry(times=3, wait=5):
+    def decorator(func):
+        def wrapper(*args, **kwargs):
+            for i in range(times):
+                try:
+                    return func(*args, **kwargs)
+                except Exception as e:
+                    print(f"  {i + 1}: {e}")
+                    if i < times - 1:
+                        time.sleep(wait)
+            raise RuntimeError(f"{func.__name__} failed after {times} tries")
+        return wrapper
+    return decorator
+
+@retry(times=3, wait=5)
+def download_zip():
+    ...
+\end{lstlisting}
+
+运行结果为：压缩包里共 157 篇英文文档，提取到 \texttt{data/raw/docs/} 下 157 个 \texttt{.md} 文件；若压缩包已存在则跳过下载，若文件已存在则跳过提取，重复运行不会产生副作用。
+
+\section{切分、向量化与入库}
+
+切分函数逐行扫描文档，维护一个由（标题级别，标题文字）构成的栈：遇到标题行时，先将此前累计的正文收尾，再把当前章节路径用“$>$”连接作为该片段的标题路径；正文超长时再按空行分段、按行拆分，但代码块始终作为一个整体。标题末尾的锚点写法（如 \verb|{ #some-anchor }|）会被正则去除，避免污染标题路径。
+
+向量化采用批处理：每篇文档的片段按 10 条一批提交接口（接口单次最多 10 条），遇到 429 限流时按 $2^i$ 秒退避重试：
+
+\begin{lstlisting}[language=Python,caption={批量向量化（节选）},label={lst:05:02}]
+def embed(texts, tries=5):
+    for i in range(tries):
+        r = requests.post(
+            BASE_URL + "/embeddings",
+            headers={"Authorization": "Bearer " + API_KEY,
+                     "Content-Type": "application/json"},
+            json={"model": EMBED_MODEL, "input": texts,
+                  "dimensions": EMBED_DIM, "encoding_format": "float"},
+            timeout=60,
+        )
+        if r.status_code == 200:
+            data = sorted(r.json()["data"], key=lambda d: d["index"])
+            return [d["embedding"] for d in data]
+        if r.status_code == 429:
+            time.sleep(2 ** i)
+            continue
+        raise RuntimeError(f"HTTP {r.status_code}: {r.text[:200]}")
+    raise RuntimeError("retry exhausted")
+\end{lstlisting}
+
+入库以“一篇文档一个事务”的方式执行：先向 \texttt{documents} 插入文档行并 \texttt{flush()} 取得自增主键，再逐批写入 \texttt{qwerty} 片段，全部成功后 \texttt{commit()}；任一步失败则回滚，并在下次运行时依据“已有片段的文档”集合跳过已完成文档，从而支持中断续跑。
+
+实测结果：157 篇文档全部入库，\texttt{documents} 表 157 行，\texttt{qwerty} 表 1483 行；共发出 233 次向量接口调用，耗时 3 分 32 秒；数据库文件约 6.9 MB。
+
+\section{向量检索}
+
+检索模块先校验数据库是否存在，然后调用向量接口把问题编码为 1024 维向量，再从两表连接查询中取出全部片段的向量，用 numpy 逐条计算余弦相似度并排序，返回前 5 条：
+
+\begin{lstlisting}[language=Python,caption={余弦相似度与检索主循环（节选）},label={lst:05:03}]
+def cosine(a, b):
+    return float(np.dot(a, b) /
+                 (np.linalg.norm(a) * np.linalg.norm(b) + 1e-8))
+
+def search(query, k=5):
+    q = embed_query(query)
+    with Session(engine) as s:
+        rows = s.execute(
+            select(Document.path, qwerty.heading_path,
+                   qwerty.text, qwerty.vec)
+            .join(Document, qwerty.doc_id == Document.id)
+        ).all()
+    scored = []
+    for path, hp, text, blob in rows:
+        v = np.frombuffer(blob, dtype=np.float32)
+        scored.append((cosine(q, v), path, hp, text))
+    scored.sort(key=lambda x: x[0], reverse=True)
+    return scored[:k]
+\end{lstlisting}
+
+以问题“How do I declare a path parameter with a type?”为例，返回值的第一条为 \texttt{tutorial/path-params.md} 的“Path Parameters $>$ Path parameters with types”小节，相似度 0.794，其正文正是“在函数中用标准 Python 类型注解声明路径参数类型”的说明，与问题对应。
+
+\section{带引用的答案生成}
+
+生成模块把 5 个片段组织为带编号的资料块（\texttt{[1] 来源：path > heading}），再与问题一起填入提示词。提示词要求模型只依据资料回答、每句结论标注 [编号]、使用中文。模型返回的文本直接打印在“回答”标题下；随后程序按检索顺序打印“引用来源”，形成可核对的一一对应关系。
+
+实测（问题“How do I read query parameters with default values?”）：模型给出“在路径操作函数的参数中声明带默认值的参数即可读取查询参数 [1]”，并补充默认值使其成为可选参数 [4]、用 \texttt{Query(default=...)} 显式声明 [3] 等四点，全部能追溯到“引用来源”中列出的 \texttt{tutorial/query-params.md} 等片段。
+
+\section{评测脚本}
+
+评测脚本读取 \texttt{data/eval\_set.csv}（两列：\texttt{question} 与 \texttt{gold}，共 10 行），对每个问题取 Top-5 检索结果，若任意一条结果的“文件路径 + 标题路径 + 正文”中出现 \texttt{gold}（不区分大小写）则记为命中，最后输出命中数与 Recall@5。
+
+\section{测试与提交记录}
+
+单元测试位于 \texttt{tests/test\_pipeline.py}，包含 5 个测试方法，覆盖短文档切分、代码块整块保留、标题路径拼接、相同向量相似度为 1、正交向量相似度为 0 五类情形，运行 \texttt{python -m unittest discover tests} 全部通过。
+
+代码通过 git 提交到 GitHub 仓库，共 15 次提交，其中代码与测试相关 8 次（添加 API 连通性验证脚本、实现文档下载与提取、实现向量检索、实现文档切分向量化与 SQLite 入库、调整验证脚本输出长度、实现带引用的答案生成、添加评测集与评测脚本、添加单元测试），其余 7 次为项目初始化与文档说明。每个脚本独立成一次提交，提交信息使用 \texttt{feat:}、\texttt{docs:}、\texttt{test:} 等前缀，便于回溯每个模块的完成时间。
