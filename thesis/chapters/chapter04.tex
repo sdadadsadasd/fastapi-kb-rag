@@ -18,7 +18,7 @@
 
 \section{模块划分}
 
-系统共 7 个源文件、约 570 行代码，模块划分与职责如表 \ref{tab:04:01} 所示。模块之间只通过文件与数据库交互：上游脚本把结果写入 \texttt{data/} 目录或 \texttt{data/kb.db}，下游脚本读取，没有隐式的全局状态，任一模块都可单独运行与验证。
+系统共 7 个代码文件、约 570 行代码，模块划分与职责如表 \ref{tab:04:01} 所示。模块之间只通过文件与数据库交互：上游脚本把结果写入 \texttt{data/} 目录或 \texttt{data/kb.db}，下游脚本读取，没有隐式的全局状态，任一模块都可单独运行与验证。
 
 \begin{table}[!htb]\small
 \setlength{\abovecaptionskip}{-0.05cm}

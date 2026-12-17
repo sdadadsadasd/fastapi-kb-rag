@@ -46,10 +46,10 @@ def retry(times=3, wait=5):
                 try:
                     return func(*args, **kwargs)
                 except Exception as e:
-                    print(f"  {i + 1}: {e}")
+                    print(f"  第 {i + 1} 次失败：{e}")
                     if i < times - 1:
                         time.sleep(wait)
-            raise RuntimeError(f"{func.__name__} failed after {times} tries")
+            raise RuntimeError(f"{func.__name__} 重试 {times} 次仍然失败")
         return wrapper
     return decorator
 
@@ -58,7 +58,7 @@ def download_zip():
     ...
 \end{lstlisting}
 
-运行结果为：压缩包里共 157 篇英文文档，提取到 \texttt{data/raw/docs/} 下 157 个 \texttt{.md} 文件；若压缩包已存在则跳过下载，若文件已存在则跳过提取，重复运行不会产生副作用。
+运行结果为：压缩包内 \texttt{docs/en/docs} 下共 159 篇英文文档，排除 2 个无关文件后，提取到 \texttt{data/raw/docs/} 下 157 个 \texttt{.md} 文件；若压缩包已存在则跳过下载，若文件已存在则跳过提取，重复运行不会产生副作用。
 
 \section{切分、向量化与入库}
 
@@ -71,20 +71,18 @@ def embed(texts, tries=5):
     for i in range(tries):
         r = requests.post(
             BASE_URL + "/embeddings",
-            headers={"Authorization": "Bearer " + API_KEY,
-                     "Content-Type": "application/json"},
-            json={"model": EMBED_MODEL, "input": texts,
-                  "dimensions": EMBED_DIM, "encoding_format": "float"},
+            headers={"Authorization": "Bearer " + API_KEY, "Content-Type": "application/json"},
+            json={"model": EMBED_MODEL, "input": texts, "dimensions": EMBED_DIM, "encoding_format": "float"},
             timeout=60,
         )
         if r.status_code == 200:
             data = sorted(r.json()["data"], key=lambda d: d["index"])
             return [d["embedding"] for d in data]
-        if r.status_code == 429:
+        if r.status_code == 429:                # 被限流：等一会儿再试
             time.sleep(2 ** i)
             continue
         raise RuntimeError(f"HTTP {r.status_code}: {r.text[:200]}")
-    raise RuntimeError("retry exhausted")
+    raise RuntimeError("多次重试后仍然失败")
 \end{lstlisting}
 
 入库以“一篇文档一个事务”的方式执行：先向 \texttt{documents} 插入文档行并 \texttt{flush()} 取得自增主键，再逐批写入 \texttt{qwerty} 片段，全部成功后 \texttt{commit()}；任一步失败则回滚，并在下次运行时依据“已有片段的文档”集合跳过已完成文档，从而支持中断续跑。
@@ -97,15 +95,16 @@ def embed(texts, tries=5):
 
 \begin{lstlisting}[language=Python,caption={余弦相似度与检索主循环（节选）},label={lst:05:03}]
 def cosine(a, b):
-    return float(np.dot(a, b) /
-                 (np.linalg.norm(a) * np.linalg.norm(b) + 1e-8))
+    return float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-8))
 
 def search(query, k=5):
+    if not os.path.exists(DB_PATH):
+        raise SystemExit("还没有数据库 data/kb.db，请先运行：python src/build_index.py")
     q = embed_query(query)
+    engine = create_engine(f"sqlite:///{DB_PATH}")
     with Session(engine) as s:
         rows = s.execute(
-            select(Document.path, qwerty.heading_path,
-                   qwerty.text, qwerty.vec)
+            select(Document.path, qwerty.heading_path, qwerty.text, qwerty.vec)
             .join(Document, qwerty.doc_id == Document.id)
         ).all()
     scored = []
@@ -132,4 +131,4 @@ def search(query, k=5):
 
 单元测试位于 \texttt{tests/test\_pipeline.py}，包含 5 个测试方法，覆盖短文档切分、代码块整块保留、标题路径拼接、相同向量相似度为 1、正交向量相似度为 0 五类情形，运行 \texttt{python -m unittest discover tests} 全部通过。
 
-代码通过 git 提交到 GitHub 仓库，共 15 次提交，其中代码与测试相关 8 次（添加 API 连通性验证脚本、实现文档下载与提取、实现向量检索、实现文档切分向量化与 SQLite 入库、调整验证脚本输出长度、实现带引用的答案生成、添加评测集与评测脚本、添加单元测试），其余 7 次为项目初始化与文档说明。每个脚本独立成一次提交，提交信息使用 \texttt{feat:}、\texttt{docs:}、\texttt{test:} 等前缀，便于回溯每个模块的完成时间。
+代码通过 git 提交到 GitHub 仓库，共 18 次提交，其中代码与测试相关 8 次（添加 API 连通性验证脚本、实现文档下载与提取、实现向量检索、实现文档切分向量化与 SQLite 入库、调整验证脚本输出长度、实现带引用的答案生成、添加评测集与评测脚本、添加单元测试），其余 10 次为项目初始化、文档说明与论文稿件。每个脚本独立成一次提交，提交信息使用 \texttt{feat:}、\texttt{docs:}、\texttt{test:} 等前缀，便于回溯每个模块的完成时间。
