@@ -1,0 +1,11 @@
+﻿question,gold
+How do I declare a path parameter with a type?,path
+How do I read query parameters with default values?,Query
+How do I create a dependency?,Depends
+How do I add CORS middleware to the app?,CORS
+How do I upload a file?,UploadFile
+How do I use background tasks?,BackgroundTasks
+How do I read HTTP headers in a path operation?,Header
+How do I create an API router?,APIRouter
+How do I return a response model?,response_model
+How do I serve static files?,StaticFiles
