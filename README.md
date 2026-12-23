@@ -45,7 +45,7 @@ fastapi-kb-rag/
 └── README.md
 ```
 
-数据库 `data/kb.db` 中存放两张表：`documents`（文档）、`qwerty`（切分后的文档片段，同时是 SQLAlchemy ORM 类名；向量以字节形式存在该表的 `vec` 列）。数据库文件不入库。
+数据库 `data/kb.db` 中存放两张表：`documents`（文档）、`chunks`（切分后的文档片段，对应 SQLAlchemy ORM 类 `Chunk`；向量以字节形式存在该表的 `vec` 列）。数据库文件不入库。
 
 ## 快速开始
 
@@ -154,7 +154,7 @@ python -c "import os, requests; from dotenv import load_dotenv; load_dotenv(); r
 |---|---|---|---|
 | 1 | `src/verify_api.py` | 读取 `.env`，分别调用一次生成模型和向量模型，打印结果 | 两个接口都返回 200 |
 | 2 | `src/collect.py` | 下载 FastAPI 仓库压缩包，提取英文文档到 `data/raw/docs/` | 文件夹里有 150 多个 `.md` 文件 |
-| 3 | `src/build_index.py` | 把文档切成片段，调用向量模型，写入 SQLite 片段表 `qwerty` | `data/kb.db` 建好，约 1500 条片段 |
+| 3 | `src/build_index.py` | 把文档切成片段，调用向量模型，写入 SQLite 片段表 `chunks` | `data/kb.db` 建好，约 1500 条片段 |
 | 4 | `src/retrieve.py` | 把问题变成向量，按余弦相似度找出最相关的 5 个片段 | 输入一个问题，返回 5 条带文件路径的片段 |
 | 5 | `src/answer.py` | 把片段和问题拼成提示词交给生成模型，输出带编号引用的答案 | 答案中的每个引用都能在检索结果里找到原文 |
 | 6 | `src/eval.py` | 用 10 条标注问题（`data/eval_set.csv`）计算 Recall@5 | 输出 Recall@5 百分比 |

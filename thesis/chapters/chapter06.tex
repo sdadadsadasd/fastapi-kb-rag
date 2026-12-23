@@ -48,7 +48,7 @@
   编号 & 功能 & 输入 / 操作 & 预期结果 & 实际结果 \\
   \hline
   F1 & 文档采集 & 运行 collect.py & 提取 157 篇 Markdown & 157 篇 \\
-  F2 & 切分与建库 & 运行 build\_index.py & documents 157 行、qwerty 1483 行 & 157 / 1483 行 \\
+  F2 & 切分与建库 & 运行 build\_index.py & documents 157 行、chunks 1483 行 & 157 / 1483 行 \\
   F3 & 向量检索 & 问“如何声明路径参数类型” & 返回 5 条，首条为 path-params & 首条 path-params，相似度 0.794 \\
   F4 & 带引用生成 & 问“如何读取带默认值的查询参数” & 中文回答含 [编号] 且可对上来源 & 4 处引用均能对应 \\
   F5 & 效果评测 & 运行 eval.py & 输出 Recall@5 & 9/10 = 90.0\% \\

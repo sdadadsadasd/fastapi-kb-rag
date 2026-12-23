@@ -85,9 +85,9 @@ def embed(texts, tries=5):
     raise RuntimeError("多次重试后仍然失败")
 \end{lstlisting}
 
-入库以“一篇文档一个事务”的方式执行：先向 \texttt{documents} 插入文档行并 \texttt{flush()} 取得自增主键，再逐批写入 \texttt{qwerty} 片段，全部成功后 \texttt{commit()}；任一步失败则回滚，并在下次运行时依据“已有片段的文档”集合跳过已完成文档，从而支持中断续跑。
+入库以“一篇文档一个事务”的方式执行：先向 \texttt{documents} 插入文档行并 \texttt{flush()} 取得自增主键，再逐批写入 \texttt{chunks} 片段，全部成功后 \texttt{commit()}；任一步失败则回滚，并在下次运行时依据“已有片段的文档”集合跳过已完成文档，从而支持中断续跑。
 
-实测结果：157 篇文档全部入库，\texttt{documents} 表 157 行，\texttt{qwerty} 表 1483 行；共发出 233 次向量接口调用，耗时 3 分 32 秒；数据库文件约 6.9 MB。
+实测结果：157 篇文档全部入库，\texttt{documents} 表 157 行，\texttt{chunks} 表 1483 行；共发出 233 次向量接口调用，耗时 3 分 32 秒；数据库文件约 6.9 MB。
 
 \section{向量检索}
 
@@ -104,8 +104,8 @@ def search(query, k=5):
     engine = create_engine(f"sqlite:///{DB_PATH}")
     with Session(engine) as s:
         rows = s.execute(
-            select(Document.path, qwerty.heading_path, qwerty.text, qwerty.vec)
-            .join(Document, qwerty.doc_id == Document.id)
+            select(Document.path, Chunk.heading_path, Chunk.text, Chunk.vec)
+            .join(Document, Chunk.doc_id == Document.id)
         ).all()
     scored = []
     for path, hp, text, blob in rows:
@@ -131,4 +131,4 @@ def search(query, k=5):
 
 单元测试位于 \texttt{tests/test\_pipeline.py}，包含 5 个测试方法，覆盖短文档切分、代码块整块保留、标题路径拼接、相同向量相似度为 1、正交向量相似度为 0 五类情形，运行 \texttt{python -m unittest discover tests} 全部通过。
 
-代码通过 git 提交到 GitHub 仓库，共 19 次提交，其中代码与测试相关 8 次（添加 API 连通性验证脚本、实现文档下载与提取、实现向量检索、实现文档切分向量化与 SQLite 入库、调整验证脚本输出长度、实现带引用的答案生成、添加评测集与评测脚本、添加单元测试），其余 11 次为项目初始化、文档与论文稿件修订。每个脚本独立成一次提交，提交信息使用 \texttt{feat:}、\texttt{docs:}、\texttt{test:} 等前缀，便于回溯每个模块的完成时间。
+代码通过 git 提交到 GitHub 仓库，共 20 次提交，其中代码与测试相关 8 次（添加 API 连通性验证脚本、实现文档下载与提取、实现向量检索、实现文档切分向量化与 SQLite 入库、调整验证脚本输出长度、实现带引用的答案生成、添加评测集与评测脚本、添加单元测试），其余为项目初始化、文档与论文稿件修订。每个脚本独立成一次提交，提交信息使用 \texttt{feat:}、\texttt{docs:}、\texttt{test:} 等前缀，便于回溯每个模块的完成时间。

@@ -44,9 +44,9 @@
 
 \section{数据库设计}
 
-数据库文件为 \texttt{data/kb.db}，包含 \texttt{documents} 与 \texttt{qwerty} 两张表，实体关系如图 \ref{fig:04:02} 所示：一篇文档切分为多个片段，文档与片段是一对多关系，片段通过外键 \texttt{doc\_id} 引用文档主键。
+数据库文件为 \texttt{data/kb.db}，包含 \texttt{documents} 与 \texttt{chunks} 两张表，实体关系如图 \ref{fig:04:02} 所示：一篇文档切分为多个片段，文档与片段是一对多关系，片段通过外键 \texttt{doc\_id} 引用文档主键。
 
-片段表命名为 \texttt{qwerty}，对应的 SQLAlchemy 模型类同名（\texttt{class qwerty(Base)}），表名与类名保持一致，便于在代码与数据库之间对照。
+片段表命名为 \texttt{chunks}，对应的 SQLAlchemy 模型类为 \texttt{Chunk}（\texttt{class Chunk(Base)}），表名与类名一一对应，便于在代码与数据库之间对照。
 
 \begin{figure}[!htb]
 \setlength{\belowcaptionskip}{-0.2cm}
@@ -56,7 +56,7 @@
   \label{fig:04:02}
 \end{figure}
 
-两张表的字段设计分别见表 \ref{tab:04:02} 与表 \ref{tab:04:03}。\texttt{documents.path} 设置唯一约束，\texttt{qwerty.doc\_id} 建立索引以加速连接查询。
+两张表的字段设计分别见表 \ref{tab:04:02} 与表 \ref{tab:04:03}。\texttt{documents.path} 设置唯一约束，\texttt{chunks.doc\_id} 建立索引以加速连接查询。
 
 \begin{table}[!htb]\small
 \setlength{\abovecaptionskip}{-0.05cm}
@@ -81,7 +81,7 @@
 \setlength{\belowcaptionskip}{-0.2cm}
   \centering
   \renewcommand\arraystretch{1.2}
-  \caption{qwerty 表字段}
+  \caption{chunks 表字段}
   \label{tab:04:03}
   \begin{tabular}{p{2.3cm} p{2.6cm} p{11.0cm}}
   \hline

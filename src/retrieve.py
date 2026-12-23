@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
-from build_index import DB_PATH, Document, qwerty
+from build_index import DB_PATH, Document, Chunk
 
 load_dotenv()
 
@@ -46,8 +46,8 @@ def search(query, k=5):
     engine = create_engine(f"sqlite:///{DB_PATH}")
     with Session(engine) as s:
         rows = s.execute(
-            select(Document.path, qwerty.heading_path, qwerty.text, qwerty.vec)
-            .join(Document, qwerty.doc_id == Document.id)
+            select(Document.path, Chunk.heading_path, Chunk.text, Chunk.vec)
+            .join(Document, Chunk.doc_id == Document.id)
         ).all()
 
     scored = []

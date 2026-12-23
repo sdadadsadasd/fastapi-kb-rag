@@ -35,11 +35,11 @@ class Document(Base):
     title = Column(String)
 
 
-class qwerty(Base):
-    """文档片段表（表名 qwerty）。"""
-    __tablename__ = "qwerty"
+class Chunk(Base):
+    """文档片段表。"""
+    __tablename__ = "chunks"
     id = Column(Integer, primary_key=True)
-    doc_id = Column(Integer, ForeignKey("documents.id"))
+    doc_id = Column(Integer, ForeignKey("documents.id"), index=True)
     heading_path = Column(String)          # 所在小节，例如 "Path Parameters > 声明类型"
     text = Column(Text)                    # 片段正文
     char_len = Column(Integer)
@@ -176,7 +176,7 @@ def main():
 
     with Session(engine) as s:
         # 已经入过库的文档（至少有一个片段）就跳过，方便中断后接着跑
-        done = set(s.scalars(select(Document.path).where(Document.id.in_(select(qwerty.doc_id)))).all())
+        done = set(s.scalars(select(Document.path).where(Document.id.in_(select(Chunk.doc_id)))).all())
         todo = [f for f in files if os.path.relpath(f, DOCS_DIR).replace("\\", "/") not in done]
         print(f"共 {len(files)} 篇文档，本次需要处理 {len(todo)} 篇")
 
@@ -199,7 +199,7 @@ def main():
                     batch = parts[start:start + BATCH]
                     vecs = embed([f"{hp}\n{body}" for hp, body in batch])
                     for (hp, body), v in zip(batch, vecs):
-                        s.add(qwerty(
+                        s.add(Chunk(
                             doc_id=doc.id,
                             heading_path=hp,
                             text=body,
