@@ -36,7 +36,7 @@ class Document(Base):
 
 
 class qwerty(Base):
-    """文档片段表。作业要求把某个实体/类/数据库命名为 qwerty，这里用它。"""
+    """文档片段表（表名 qwerty）。"""
     __tablename__ = "qwerty"
     id = Column(Integer, primary_key=True)
     doc_id = Column(Integer, ForeignKey("documents.id"))

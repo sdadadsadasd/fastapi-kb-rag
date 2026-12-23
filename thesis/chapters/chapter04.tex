@@ -46,7 +46,7 @@
 
 数据库文件为 \texttt{data/kb.db}，包含 \texttt{documents} 与 \texttt{qwerty} 两张表，实体关系如图 \ref{fig:04:02} 所示：一篇文档切分为多个片段，文档与片段是一对多关系，片段通过外键 \texttt{doc\_id} 引用文档主键。
 
-需要说明表名 \texttt{qwerty} 的来历：课程作业要求“将项目中的某个实体/类/数据库名称设置为 qwerty”，本文把这个名字同时用于 SQLite 表名和对应的 SQLAlchemy 类名（\texttt{class qwerty(Base)}），既有实际用途，也便于检索核对。
+片段表命名为 \texttt{qwerty}，对应的 SQLAlchemy 模型类同名（\texttt{class qwerty(Base)}），表名与类名保持一致，便于在代码与数据库之间对照。
 
 \begin{figure}[!htb]
 \setlength{\belowcaptionskip}{-0.2cm}
