@@ -20,10 +20,12 @@ from build_index import DB_PATH, Document, Chunk
 
 load_dotenv()
 
-BASE_URL = os.environ["DASHSCOPE_BASE_URL"]
-API_KEY = os.environ["DASHSCOPE_API_KEY"]
-EMBED_MODEL = os.environ["EMBED_MODEL"]
-EMBED_DIM = int(os.environ["EMBED_DIM"])
+# 允许在未配置 API Key 时导入本模块（例如 CI 里跑不联网的单元测试）；
+# 真正调用接口前再检查配置，缺失时给出明确提示。
+BASE_URL = os.environ.get("DASHSCOPE_BASE_URL", "")
+API_KEY = os.environ.get("DASHSCOPE_API_KEY", "")
+EMBED_MODEL = os.environ.get("EMBED_MODEL", "")
+EMBED_DIM = int(os.environ.get("EMBED_DIM", "1024"))
 
 MODES = ("vector", "bm25", "hybrid")
 RRF_K = 60            # RRF 公式中的平滑常数
@@ -32,6 +34,10 @@ CANDIDATE_N = 20      # 混合检索时每一路各取的候选数
 
 def embed_query(text):
     """把问题变成向量。"""
+    if not BASE_URL or not API_KEY:
+        raise RuntimeError(
+            "缺少 DashScope 配置（DASHSCOPE_BASE_URL / DASHSCOPE_API_KEY），请检查 .env"
+        )
     r = requests.post(
         BASE_URL + "/embeddings",
         headers={"Authorization": "Bearer " + API_KEY, "Content-Type": "application/json"},

@@ -13,10 +13,12 @@ from sqlalchemy.orm import Session, declarative_base
 
 load_dotenv()
 
-BASE_URL = os.environ["DASHSCOPE_BASE_URL"]
-API_KEY = os.environ["DASHSCOPE_API_KEY"]
-EMBED_MODEL = os.environ["EMBED_MODEL"]
-EMBED_DIM = int(os.environ["EMBED_DIM"])
+# 允许在未配置 API Key 时导入本模块（例如 CI 里跑不联网的单元测试）；
+# 真正调用接口前再检查配置，缺失时给出明确提示。
+BASE_URL = os.environ.get("DASHSCOPE_BASE_URL", "")
+API_KEY = os.environ.get("DASHSCOPE_API_KEY", "")
+EMBED_MODEL = os.environ.get("EMBED_MODEL", "")
+EMBED_DIM = int(os.environ.get("EMBED_DIM", "1024"))
 
 DOCS_DIR = "data/raw/docs"
 DB_PATH = "data/kb.db"
@@ -146,6 +148,10 @@ def cut_long(body, max_len):
 
 def embed(texts, tries=5):
     """调用向量模型，把一批文本变成向量；遇到限流会自动等待重试。"""
+    if not BASE_URL or not API_KEY:
+        raise RuntimeError(
+            "缺少 DashScope 配置（DASHSCOPE_BASE_URL / DASHSCOPE_API_KEY），请检查 .env"
+        )
     for i in range(tries):
         r = requests.post(
             BASE_URL + "/embeddings",
