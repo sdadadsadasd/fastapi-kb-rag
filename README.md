@@ -1,3 +1,5 @@
+[![CI](https://github.com/sdadadsadasd/fastapi-kb-rag/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sdadadsadasd/fastapi-kb-rag/actions/workflows/ci.yml)
+
 # FastAPI 文档检索增强问答系统
 
 开源软件基础课程设计。以 FastAPI 官方文档为语料，实现一个检索增强生成（RAG）问答系统：用户用自然语言提问，系统先在文档中检索相关片段，再交由大语言模型生成带来源引用的答案。项目覆盖文档采集、文本切分、向量化索引、相似度检索、答案生成与效果评测的完整链路。
